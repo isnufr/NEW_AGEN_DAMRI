@@ -66,9 +66,12 @@ model Booking {
 }
 
 model Admin {
-  id       String @id @default(uuid())
-  username String @unique
-  password String
+  id        String   @id @default(uuid())
+  nama      String   @default("Administrator")
+  username  String   @unique
+  password  String
+  role      String   @default("Administrator")
+  updatedAt DateTime @default(now()) @updatedAt
 }
 
 model EkstraBooking {

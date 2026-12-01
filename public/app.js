@@ -12,6 +12,7 @@ window.fetch = async function() {
             console.warn('Sesi login telah habis. Auto-logout...');
             localStorage.removeItem('isAdminLoggedIn');
             localStorage.removeItem('adminToken');
+            localStorage.removeItem('adminProfile');
             
             // Redirect ke halaman login jika sedang di halaman admin
             if (window.location.pathname.includes('admin.html')) {

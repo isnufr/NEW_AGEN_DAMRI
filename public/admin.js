@@ -9,6 +9,7 @@
     function logout() {
         localStorage.removeItem('isAdminLoggedIn');
         localStorage.removeItem('adminToken');
+        localStorage.removeItem('adminProfile');
         window.location.href = 'login.html';
     }
 
@@ -33,6 +34,8 @@
         if(document.getElementById('laporanBulanInput')) {
             document.getElementById('laporanBulanInput').value = `${yyyy}-${mm}`;
         }
+        hydrateProfileBadgesFromStorage();
+        fetchAndSyncMyProfile(true);
         await loadAllData();
     });
 
@@ -5965,51 +5968,446 @@
         }
     });
 let adminsData = [];
-async function renderAkun() {
-    const tbody = document.getElementById('akunTableBody');
-    if (!tbody) return;
-    tbody.innerHTML = `
-        <tr class="animate-pulse border-b border-slate-50"><td colspan="4" class="p-4"><div class="flex items-center gap-4"><div class="w-8 h-8 bg-slate-200 rounded flex-shrink-0"></div><div class="flex-1 space-y-2"><div class="h-4 bg-slate-200 rounded w-1/3"></div><div class="h-3 bg-slate-100 rounded w-1/4"></div></div><div class="w-16 h-6 bg-slate-200 rounded-lg flex-shrink-0"></div></div></td></tr>
-        <tr class="animate-pulse border-b border-slate-50"><td colspan="4" class="p-4"><div class="flex items-center gap-4"><div class="w-8 h-8 bg-slate-200 rounded flex-shrink-0"></div><div class="flex-1 space-y-2"><div class="h-4 bg-slate-200 rounded w-1/2"></div><div class="h-3 bg-slate-100 rounded w-1/3"></div></div><div class="w-16 h-6 bg-slate-200 rounded-lg flex-shrink-0"></div></div></td></tr>
-    `;
-    
+let currentMyProfile = null;
+
+function computeProfileMonogram(nameStr) {
+    const clean = String(nameStr || 'AD').trim();
+    if (!clean) return 'AD';
+    const parts = clean.split(/\s+/).filter(Boolean);
+    if (parts.length >= 2) {
+        return (parts[0][0] + parts[1][0]).toUpperCase();
+    }
+    return clean.slice(0, 2).toUpperCase();
+}
+
+function decodeJwtPayloadSafe(token) {
     try {
-        const res = await fetch('/api?action=getAdmin', { headers: { 'Authorization': 'Bearer ' + localStorage.getItem('adminToken') } });
-        const json = await res.json();
-        if(json.status === 'success') {
-            adminsData = json.data;
-            if(adminsData.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="4" class="text-center text-sm text-slate-400 font-bold py-8 italic uppercase">Belum ada data</td></tr>';
-                return;
-            }
-            tbody.innerHTML = adminsData.map((a, index) => `
-                <tr class="hover:bg-slate-50 transition-colors group">
-                    <td class="text-center font-bold text-slate-400">${index + 1}</td>
-                    <td class="font-bold text-slate-700">${a.Username}</td>
-                    <td>
-                        <div class="flex items-center justify-end gap-2 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
-                            <button onclick="editAdmin('${a.id}')" class="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 hover:bg-blue-600 hover:text-white flex items-center justify-center transition-all">
-                                <i class="fas fa-edit text-xs"></i>
-                            </button>
-                            <button onclick="confirmDeleteAdmin('${a.id}')" class="w-8 h-8 rounded-lg bg-red-50 text-red-600 hover:bg-red-600 hover:text-white flex items-center justify-center transition-all">
-                                <i class="fas fa-trash-alt text-xs"></i>
-                            </button>
-                        </div>
-                    </td>
-                </tr>
-            `).join('');
-        }
-    } catch(e) {
-        tbody.innerHTML = '<tr><td colspan="4" class="text-center text-red-500">Gagal memuat data</td></tr>';
+        if (!token) return null;
+        const parts = token.split('.');
+        if (parts.length < 2) return null;
+        const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+        const jsonStr = decodeURIComponent(atob(base64).split('').map(c => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2)).join(''));
+        return JSON.parse(jsonStr);
+    } catch (_) {
+        return null;
     }
 }
 
+function hydrateProfileBadgesFromStorage() {
+    let profile = null;
+    try {
+        const raw = localStorage.getItem('adminProfile');
+        if (raw) profile = JSON.parse(raw);
+    } catch (_) {}
+
+    if (!profile) {
+        const claims = decodeJwtPayloadSafe(localStorage.getItem('adminToken'));
+        if (claims) {
+            profile = {
+                id: claims.id || '',
+                nama: claims.nama || claims.username || 'Administrator',
+                username: claims.username || 'admin',
+                role: 'Administrator'
+            };
+        }
+    }
+    if (profile) {
+        syncProfileUiEverywhere(profile, true);
+    }
+}
+
+function syncProfileUiEverywhere(profile, populateForm = false) {
+    if (!profile) return;
+    currentMyProfile = {
+        id: profile.id || currentMyProfile?.id || '',
+        nama: profile.nama || profile.username || 'Administrator',
+        username: profile.username || 'admin',
+        role: profile.role || 'Administrator'
+    };
+
+    const initials = computeProfileMonogram(currentMyProfile.nama || currentMyProfile.username);
+    const handle = '@' + currentMyProfile.username;
+
+    const setTxt = (id, val) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = val;
+    };
+
+    setTxt('sidebarProfileInitials', initials);
+    setTxt('sidebarProfileName', currentMyProfile.nama);
+    setTxt('sidebarProfileUsername', handle);
+
+    setTxt('desktopTopbarInitials', initials);
+    setTxt('desktopTopbarName', currentMyProfile.nama);
+    setTxt('desktopTopbarUsername', handle);
+
+    setTxt('mobileTopbarInitials', initials);
+
+    setTxt('mobileSheetProfileInitials', initials);
+    setTxt('mobileSheetProfileName', currentMyProfile.nama);
+    setTxt('mobileSheetProfileUsername', handle);
+
+    setTxt('profileHeroInitials', initials);
+    setTxt('profileHeroNama', currentMyProfile.nama);
+    setTxt('profileHeroUsername', handle);
+
+    const roleEl = document.getElementById('profileHeroRole');
+    if (roleEl) {
+        roleEl.innerHTML = `<i class="fas fa-crown text-[#D8BC86] text-[9px]"></i> ${escapeHtmlAdmin(currentMyProfile.role)}`;
+    }
+
+    if (populateForm) {
+        const namaInput = document.getElementById('profileNama');
+        const userInput = document.getElementById('profileUsername');
+        if (namaInput) namaInput.value = currentMyProfile.nama;
+        if (userInput) userInput.value = currentMyProfile.username;
+    }
+}
+
+function escapeHtmlAdmin(str) {
+    return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+async function fetchAndSyncMyProfile(populateForm = false) {
+    const token = localStorage.getItem('adminToken');
+    if (!token) return null;
+    try {
+        const res = await fetch('/api?action=getMyProfile', {
+            headers: { 'Authorization': 'Bearer ' + token }
+        });
+        const json = await res.json();
+        if (json && json.status === 'success' && json.data) {
+            localStorage.setItem('adminProfile', JSON.stringify(json.data));
+            syncProfileUiEverywhere(json.data, populateForm);
+            return json.data;
+        }
+    } catch (_) {}
+    return null;
+}
+
+function togglePasswordField(inputId, iconId) {
+    const input = document.getElementById(inputId);
+    const icon = document.getElementById(iconId);
+    if (!input) return;
+    const willShow = input.type === 'password';
+    input.type = willShow ? 'text' : 'password';
+    if (icon) {
+        icon.className = willShow
+            ? 'fas fa-eye-slash text-xs text-amber-600'
+            : 'fas fa-eye text-xs';
+    }
+    input.focus({ preventScroll: true });
+}
+window.togglePasswordField = togglePasswordField;
+
+function resetPasswordInputVisibility(inputId, iconId) {
+    const input = document.getElementById(inputId);
+    const icon = document.getElementById(iconId);
+    if (input) input.type = 'password';
+    if (icon) icon.className = 'fas fa-eye text-xs';
+}
+
+function evaluateProfilePasswordStrength() {
+    const newPwd = document.getElementById('profileNewPassword')?.value || '';
+    const confirmPwd = document.getElementById('profileConfirmPassword')?.value || '';
+    const wrap = document.getElementById('profilePwdStrengthWrap');
+    const bar1 = document.getElementById('pwdBar1');
+    const bar2 = document.getElementById('pwdBar2');
+    const bar3 = document.getElementById('pwdBar3');
+    const lbl = document.getElementById('pwdStrengthLabel');
+    const matchHint = document.getElementById('profilePwdMatchHint');
+
+    if (wrap && bar1 && bar2 && bar3 && lbl) {
+        if (!newPwd) {
+            wrap.classList.add('hidden');
+        } else {
+            wrap.classList.remove('hidden');
+            let score = 1;
+            if (newPwd.length >= 6) score = 2;
+            if (newPwd.length >= 8 && /[A-Za-z]/.test(newPwd) && /\d/.test(newPwd)) score = 3;
+
+            bar1.className = 'rounded-full transition-colors ' + (score === 1 ? 'bg-amber-500' : score === 2 ? 'bg-sky-500' : 'bg-emerald-500');
+            bar2.className = 'rounded-full transition-colors ' + (score >= 2 ? (score === 2 ? 'bg-sky-500' : 'bg-emerald-500') : 'bg-slate-200');
+            bar3.className = 'rounded-full transition-colors ' + (score >= 3 ? 'bg-emerald-500' : 'bg-slate-200');
+
+            if (newPwd.length < 4) {
+                lbl.textContent = 'Terlalu pendek (minimal 4 karakter)';
+                lbl.className = 'text-[10px] font-bold text-rose-600 mt-1';
+            } else if (score === 1) {
+                lbl.textContent = 'Kekuatan: Standar';
+                lbl.className = 'text-[10px] font-bold text-amber-600 mt-1';
+            } else if (score === 2) {
+                lbl.textContent = 'Kekuatan: Kuat';
+                lbl.className = 'text-[10px] font-bold text-sky-600 mt-1';
+            } else {
+                lbl.textContent = 'Kekuatan: Sangat Kuat';
+                lbl.className = 'text-[10px] font-bold text-emerald-600 mt-1';
+            }
+        }
+    }
+
+    if (matchHint) {
+        if (!confirmPwd && !newPwd) {
+            matchHint.classList.add('hidden');
+        } else if (!confirmPwd) {
+            matchHint.classList.add('hidden');
+        } else {
+            matchHint.classList.remove('hidden');
+            if (newPwd === confirmPwd) {
+                matchHint.innerHTML = '<i class="fas fa-check-circle mr-1"></i>Konfirmasi password cocok';
+                matchHint.className = 'text-[10px] font-bold text-emerald-600 mt-1.5';
+            } else {
+                matchHint.innerHTML = '<i class="fas fa-times-circle mr-1"></i>Konfirmasi password belum sama';
+                matchHint.className = 'text-[10px] font-bold text-rose-600 mt-1.5';
+            }
+        }
+    }
+}
+window.evaluateProfilePasswordStrength = evaluateProfilePasswordStrength;
+
+function showProfileFeedback(type, msg) {
+    const box = document.getElementById('profileFormFeedback');
+    if (!box) return;
+    if (!msg) {
+        box.classList.add('hidden');
+        return;
+    }
+    if (type === 'success') {
+        box.className = 'rounded-xl px-4 py-3 text-xs font-bold flex items-center gap-2.5 border bg-emerald-50 border-emerald-200 text-emerald-800';
+        box.innerHTML = `<i class="fas fa-check-circle text-emerald-600 text-sm shrink-0"></i><span>${escapeHtmlAdmin(msg)}</span>`;
+    } else {
+        box.className = 'rounded-xl px-4 py-3 text-xs font-bold flex items-center gap-2.5 border bg-rose-50 border-rose-200 text-rose-700';
+        box.innerHTML = `<i class="fas fa-exclamation-circle text-rose-600 text-sm shrink-0"></i><span>${escapeHtmlAdmin(msg)}</span>`;
+    }
+}
+
+function resetMyProfileForm() {
+    if (currentMyProfile) {
+        syncProfileUiEverywhere(currentMyProfile, true);
+    }
+    ['profileCurrentPassword', 'profileNewPassword', 'profileConfirmPassword'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = '';
+    });
+    resetPasswordInputVisibility('profileCurrentPassword', 'eyeProfileCurrent');
+    resetPasswordInputVisibility('profileNewPassword', 'eyeProfileNew');
+    resetPasswordInputVisibility('profileConfirmPassword', 'eyeProfileConfirm');
+    evaluateProfilePasswordStrength();
+    showProfileFeedback('', '');
+}
+window.resetMyProfileForm = resetMyProfileForm;
+
+async function saveMyProfile(e) {
+    e.preventDefault();
+    showProfileFeedback('', '');
+
+    const nama = (document.getElementById('profileNama')?.value || '').trim();
+    const username = (document.getElementById('profileUsername')?.value || '').trim();
+    const currentPassword = document.getElementById('profileCurrentPassword')?.value || '';
+    const newPassword = document.getElementById('profileNewPassword')?.value || '';
+    const confirmPassword = document.getElementById('profileConfirmPassword')?.value || '';
+    const btn = document.getElementById('btnSaveMyProfile');
+
+    if (nama.length < 2) {
+        showProfileFeedback('error', 'Nama lengkap / tampilan minimal 2 karakter.');
+        document.getElementById('profileNama')?.focus();
+        return;
+    }
+    if (username.length < 3 || /\s/.test(username)) {
+        showProfileFeedback('error', 'Username minimal 3 karakter dan tidak boleh mengandung spasi.');
+        document.getElementById('profileUsername')?.focus();
+        return;
+    }
+
+    if (newPassword.length > 0 || confirmPassword.length > 0) {
+        if (!currentPassword) {
+            showProfileFeedback('error', 'Masukkan password saat ini untuk mengonfirmasi perubahan password.');
+            document.getElementById('profileCurrentPassword')?.focus();
+            return;
+        }
+        if (newPassword.length < 4) {
+            showProfileFeedback('error', 'Password baru minimal 4 karakter.');
+            document.getElementById('profileNewPassword')?.focus();
+            return;
+        }
+        if (newPassword !== confirmPassword) {
+            showProfileFeedback('error', 'Konfirmasi password baru belum sama.');
+            document.getElementById('profileConfirmPassword')?.focus();
+            return;
+        }
+    }
+
+    if (btn) {
+        btn.innerHTML = '<i class="fas fa-circle-notch fa-spin text-[#D8BC86]"></i><span>Menyimpan...</span>';
+        btn.disabled = true;
+    }
+
+    try {
+        const res = await fetch('/api', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': 'Bearer ' + localStorage.getItem('adminToken')
+            },
+            body: JSON.stringify({
+                action: 'updateMyProfile',
+                payload: { nama, username, currentPassword, newPassword }
+            })
+        });
+        const json = await res.json();
+
+        if (json.status === 'success') {
+            if (json.token) localStorage.setItem('adminToken', json.token);
+            if (json.user) {
+                localStorage.setItem('adminProfile', JSON.stringify(json.user));
+                if (localStorage.getItem('savedAdminUsername')) {
+                    localStorage.setItem('savedAdminUsername', json.user.username);
+                }
+                syncProfileUiEverywhere(json.user, true);
+            }
+            ['profileCurrentPassword', 'profileNewPassword', 'profileConfirmPassword'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.value = '';
+            });
+            resetPasswordInputVisibility('profileCurrentPassword', 'eyeProfileCurrent');
+            resetPasswordInputVisibility('profileNewPassword', 'eyeProfileNew');
+            resetPasswordInputVisibility('profileConfirmPassword', 'eyeProfileConfirm');
+            evaluateProfilePasswordStrength();
+
+            showProfileFeedback('success', json.message || 'Profil berhasil diperbarui!');
+            showMessage('Berhasil', json.message || 'Profil berhasil diperbarui!');
+            await renderAkun(false);
+        } else {
+            showProfileFeedback('error', json.message || 'Gagal memperbarui profil.');
+        }
+    } catch (err) {
+        showProfileFeedback('error', 'Terjadi kesalahan jaringan saat menghubungi server.');
+    } finally {
+        if (btn) {
+            btn.innerHTML = '<i class="fas fa-save text-[#D8BC86]"></i><span>Simpan Perubahan Profil</span>';
+            btn.disabled = false;
+        }
+    }
+}
+window.saveMyProfile = saveMyProfile;
+
+async function renderAkun(refreshMyProfile = true) {
+    if (refreshMyProfile) {
+        fetchAndSyncMyProfile(true);
+    }
+
+    const listContainer = document.getElementById('akunListContainer');
+    const countBadge = document.getElementById('adminCountBadge');
+    if (!listContainer) return;
+
+    listContainer.innerHTML = `
+        <div class="animate-pulse p-3.5 rounded-2xl border border-slate-100 flex items-center gap-3">
+            <div class="w-10 h-10 bg-slate-200 rounded-xl shrink-0"></div>
+            <div class="flex-1 space-y-2">
+                <div class="h-3.5 bg-slate-200 rounded w-1/2"></div>
+                <div class="h-2.5 bg-slate-100 rounded w-1/3"></div>
+            </div>
+        </div>
+    `;
+
+    try {
+        const res = await fetch('/api?action=getAdmin', {
+            headers: { 'Authorization': 'Bearer ' + localStorage.getItem('adminToken') }
+        });
+        const json = await res.json();
+        if (json.status === 'success') {
+            adminsData = Array.isArray(json.data) ? json.data : [];
+            if (countBadge) countBadge.textContent = String(adminsData.length);
+
+            if (adminsData.length === 0) {
+                listContainer.innerHTML = '<div class="text-center text-xs text-slate-400 font-bold py-8 uppercase tracking-wider">Belum ada data administrator</div>';
+                return;
+            }
+
+            listContainer.innerHTML = adminsData.map((a) => {
+                const displayNama = a.Nama || a.Username || 'Administrator';
+                const initials = computeProfileMonogram(displayNama);
+                const isSelf = Boolean(a.isSelf || (currentMyProfile && (currentMyProfile.id === a.id || currentMyProfile.username === a.Username)));
+                const canDelete = !isSelf && adminsData.length > 1;
+
+                return `
+                    <div class="admin-account-card ${isSelf ? 'is-self' : ''} rounded-2xl p-3.5 flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <div class="w-10 h-10 rounded-xl ${isSelf ? 'bg-gradient-to-br from-[#8E2635] to-[#581820] text-[#FBF7F0]' : 'bg-slate-200/80 text-slate-700'} font-black text-xs flex items-center justify-center shrink-0 shadow-2xs">
+                                ${escapeHtmlAdmin(initials)}
+                            </div>
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-1.5 flex-wrap">
+                                    <p class="text-xs sm:text-sm font-extrabold text-slate-800 truncate">${escapeHtmlAdmin(displayNama)}</p>
+                                    ${isSelf ? '<span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-amber-100 text-amber-800 border border-amber-300/70">Anda</span>' : ''}
+                                </div>
+                                <p class="text-[11px] font-bold text-slate-500 truncate mt-0.5">@${escapeHtmlAdmin(a.Username)}</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button type="button" onclick="editAdmin('${a.id}')" title="Edit Akun"
+                                class="w-8 h-8 rounded-xl bg-white border border-slate-200 text-slate-600 hover:bg-amber-500 hover:text-slate-900 hover:border-amber-500 flex items-center justify-center transition-all cursor-pointer">
+                                <i class="fas fa-pen text-[11px]"></i>
+                            </button>
+                            ${canDelete ? `
+                            <button type="button" onclick="confirmDeleteAdmin('${a.id}')" title="Hapus Akun"
+                                class="w-8 h-8 rounded-xl bg-rose-50 border border-rose-200/80 text-rose-600 hover:bg-rose-600 hover:text-white flex items-center justify-center transition-all cursor-pointer">
+                                <i class="fas fa-trash-alt text-[11px]"></i>
+                            </button>` : ''}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+    } catch (e) {
+        listContainer.innerHTML = '<div class="text-center text-xs text-rose-500 font-bold py-6">Gagal memuat daftar akun</div>';
+    }
+}
+
+function openAddAdminModal() {
+    const form = document.getElementById('adminForm');
+    if (form) form.reset();
+    const idEl = document.getElementById('adminId');
+    if (idEl) idEl.value = '';
+    const titleEl = document.getElementById('adminModalTitle');
+    if (titleEl) titleEl.textContent = 'Tambah Akun Admin';
+    const hintEl = document.getElementById('adminPasswordHint');
+    if (hintEl) hintEl.textContent = 'Wajib diisi untuk akun admin baru (minimal 4 karakter).';
+    const pwdEl = document.getElementById('adminPassword');
+    if (pwdEl) pwdEl.placeholder = 'Minimal 4 karakter';
+    resetPasswordInputVisibility('adminPassword', 'eyeAdminModalPwd');
+    document.getElementById('adminModal')?.classList.remove('hidden');
+}
+window.openAddAdminModal = openAddAdminModal;
+
+function closeAdminModal() {
+    document.getElementById('adminModal')?.classList.add('hidden');
+    resetPasswordInputVisibility('adminPassword', 'eyeAdminModalPwd');
+}
+window.closeAdminModal = closeAdminModal;
+
 function editAdmin(id) {
     const admin = adminsData.find(a => a.id === id);
-    if(admin) {
+    if (admin) {
         document.getElementById('adminId').value = admin.id;
-        document.getElementById('adminUsername').value = admin.Username;
-        document.getElementById('adminPassword').value = '';
+        const namaEl = document.getElementById('adminNama');
+        if (namaEl) namaEl.value = admin.Nama || admin.Username || '';
+        document.getElementById('adminUsername').value = admin.Username || '';
+        const pwdEl = document.getElementById('adminPassword');
+        if (pwdEl) {
+            pwdEl.value = '';
+            pwdEl.placeholder = 'Kosongkan jika password tidak diubah';
+        }
+        const titleEl = document.getElementById('adminModalTitle');
+        if (titleEl) titleEl.textContent = 'Edit Akun Admin';
+        const hintEl = document.getElementById('adminPasswordHint');
+        if (hintEl) hintEl.textContent = 'Kosongkan kolom password jika hanya mengubah nama atau username.';
+        resetPasswordInputVisibility('adminPassword', 'eyeAdminModalPwd');
         document.getElementById('adminModal').classList.remove('hidden');
     }
 }
@@ -6017,22 +6415,30 @@ function editAdmin(id) {
 async function saveAdmin(e) {
     e.preventDefault();
     const id = document.getElementById('adminId').value;
-    const username = document.getElementById('adminUsername').value;
-    const password = document.getElementById('adminPassword').value;
-    
-    if (!id && !password) {
-        alert("Password wajib diisi untuk akun baru!");
+    const nama = (document.getElementById('adminNama')?.value || '').trim();
+    const username = (document.getElementById('adminUsername')?.value || '').trim();
+    const password = document.getElementById('adminPassword')?.value || '';
+
+    if (nama.length < 2) {
+        alert('Nama lengkap minimal 2 karakter!');
         return;
     }
-    
+    if (username.length < 3 || /\s/.test(username)) {
+        alert('Username minimal 3 karakter dan tanpa spasi!');
+        return;
+    }
+    if (!id && password.length < 4) {
+        alert('Password wajib diisi minimal 4 karakter untuk akun baru!');
+        return;
+    }
+
     const btn = document.getElementById('adminSaveBtn');
-    
     btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
     btn.disabled = true;
-    
+
     const action = id ? 'editAdmin' : 'addAdmin';
-    const payload = id ? { id, username, password } : { username, password };
-    
+    const payload = id ? { id, nama, username, password } : { nama, username, password };
+
     try {
         const res = await fetch('/api', {
             method: 'POST',
@@ -6040,19 +6446,24 @@ async function saveAdmin(e) {
             body: JSON.stringify({ action, payload })
         });
         const json = await res.json();
-        
-        if(json.status === 'success') {
-            showMessage('Berhasil', json.message || 'Data disimpan');
-            document.getElementById('adminModal').classList.add('hidden');
-            renderAkun();
+
+        if (json.status === 'success') {
+            if (json.token) localStorage.setItem('adminToken', json.token);
+            if (json.user) {
+                localStorage.setItem('adminProfile', JSON.stringify(json.user));
+                syncProfileUiEverywhere(json.user, true);
+            }
+            showMessage('Berhasil', json.message || 'Data akun disimpan');
+            closeAdminModal();
+            renderAkun(false);
         } else {
-            alert(json.message || 'Gagal menyimpan');
+            alert(json.message || 'Gagal menyimpan akun');
         }
-    } catch(err) {
+    } catch (err) {
         alert('Terjadi kesalahan koneksi');
     }
-    
-    btn.innerHTML = 'Simpan';
+
+    btn.innerHTML = 'Simpan Akun';
     btn.disabled = false;
 }
 
@@ -6063,11 +6474,11 @@ function confirmDeleteAdmin(id) {
 }
 
 document.getElementById('btnConfirmDeleteAdmin').addEventListener('click', async () => {
-    if(!deleteAdminId) return;
+    if (!deleteAdminId) return;
     const btn = document.getElementById('btnConfirmDeleteAdmin');
     btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
     btn.disabled = true;
-    
+
     try {
         const res = await fetch('/api', {
             method: 'POST',
@@ -6075,18 +6486,18 @@ document.getElementById('btnConfirmDeleteAdmin').addEventListener('click', async
             body: JSON.stringify({ action: 'deleteAdmin', payload: { id: deleteAdminId } })
         });
         const json = await res.json();
-        
-        if(json.status === 'success') {
-            showMessage('Berhasil', 'Admin dihapus');
+
+        if (json.status === 'success') {
+            showMessage('Berhasil', json.message || 'Akun admin dihapus');
             document.getElementById('deleteAdminModal').classList.add('hidden');
-            renderAkun();
+            renderAkun(false);
         } else {
             alert(json.message || 'Gagal menghapus');
         }
-    } catch(err) {
+    } catch (err) {
         alert('Terjadi kesalahan koneksi');
     }
-    
+
     btn.innerHTML = 'Ya, Hapus';
     btn.disabled = false;
 });

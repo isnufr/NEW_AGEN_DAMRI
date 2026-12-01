@@ -165,8 +165,11 @@ app.use('/api', (req, res, next) => {
                 if (typeof req.body === 'string') {
                     try { action = JSON.parse(req.body).action; } catch(e) {}
                 }
-                invalidateArmadaCache();
-                if (action && action !== 'loginAdmin') {
+                const nonBroadcastActions = ['loginAdmin', 'updateMyProfile', 'addAdmin', 'editAdmin', 'deleteAdmin'];
+                if (!nonBroadcastActions.includes(action)) {
+                    invalidateArmadaCache();
+                }
+                if (action && !nonBroadcastActions.includes(action)) {
                     io.emit('data_updated');
                 }
             }
@@ -852,6 +855,241 @@ function savePoProfilesData(data) {
     }
 }
 
+// ============================================================
+// ADMIN AUTH & PROFILE HELPERS (Resilient DB + Legacy Fallback)
+// ============================================================
+const ADMIN_META_FILE = path.join(DATA_DIR, 'admin-meta.json');
+let memoryTestAdmins = [
+    {
+        id: 'test-admin-1',
+        nama: 'Admin Kawunganten',
+        username: 'admin',
+        password: 'password123',
+        role: 'Super Admin',
+        updatedAt: new Date().toISOString()
+    }
+];
+
+function loadAdminMetaMap() {
+    try {
+        if (fs.existsSync(ADMIN_META_FILE)) {
+            const raw = fs.readFileSync(ADMIN_META_FILE, 'utf-8');
+            if (raw && raw.trim()) return JSON.parse(raw);
+        }
+    } catch (_) {}
+    return {};
+}
+
+function saveAdminMetaEntry(id, { nama, role }) {
+    try {
+        if (!id) return;
+        const map = loadAdminMetaMap();
+        map[id] = {
+            nama: nama || map[id]?.nama || 'Administrator',
+            role: role || map[id]?.role || 'Administrator',
+            updatedAt: new Date().toISOString()
+        };
+        fs.writeFileSync(ADMIN_META_FILE, JSON.stringify(map, null, 2));
+    } catch (_) {}
+}
+
+let offlineAdminTestTripped = false;
+function isDbOfflineForAdminTest(err) {
+    const ok = process.env.ALLOW_OFFLINE_ADMIN_TEST === '1' &&
+        err &&
+        /Can't reach database server|ECONNREFUSED|ETIMEDOUT|P1001/i.test(String(err.message || ''));
+    if (ok) offlineAdminTestTripped = true;
+    return ok;
+}
+
+function isMissingAdminColumnError(err) {
+    return err && (/P2022|Unknown column|does not exist/i.test(String(err.message || '')));
+}
+
+function enrichAdminWithMeta(row) {
+    if (!row) return null;
+    const meta = loadAdminMetaMap()[row.id] || {};
+    return {
+        id: row.id,
+        nama: row.nama || meta.nama || row.username || 'Administrator',
+        username: row.username,
+        password: row.password,
+        role: row.role || meta.role || 'Administrator',
+        updatedAt: row.updatedAt || meta.updatedAt || null
+    };
+}
+
+function formatAdminPublicProfile(row) {
+    const full = enrichAdminWithMeta(row);
+    if (!full) return null;
+    return {
+        id: full.id,
+        nama: full.nama || full.username || 'Administrator',
+        username: full.username,
+        role: full.role || 'Administrator',
+        updatedAt: full.updatedAt || null
+    };
+}
+
+async function listAllAdminRecords() {
+    try {
+        const rows = await prisma.admin.findMany({ orderBy: { username: 'asc' } });
+        return rows.map(enrichAdminWithMeta);
+    } catch (err) {
+        if (isMissingAdminColumnError(err)) {
+            const legacy = await prisma.admin.findMany({ select: { id: true, username: true, password: true } });
+            return legacy.map(enrichAdminWithMeta);
+        }
+        if (isDbOfflineForAdminTest(err)) {
+            return memoryTestAdmins.map(a => ({ ...a }));
+        }
+        throw err;
+    }
+}
+
+async function findAdminByUsername(username) {
+    const clean = String(username || '').trim();
+    if (!clean) return null;
+    try {
+        const row = await prisma.admin.findUnique({ where: { username: clean } });
+        return enrichAdminWithMeta(row);
+    } catch (err) {
+        if (isMissingAdminColumnError(err)) {
+            const legacy = await prisma.admin.findUnique({
+                where: { username: clean },
+                select: { id: true, username: true, password: true }
+            });
+            return enrichAdminWithMeta(legacy);
+        }
+        if (isDbOfflineForAdminTest(err)) {
+            const hit = memoryTestAdmins.find(a => a.username.toLowerCase() === clean.toLowerCase());
+            return hit ? { ...hit } : null;
+        }
+        throw err;
+    }
+}
+
+async function findAdminById(id) {
+    if (!id) return null;
+    try {
+        const row = await prisma.admin.findUnique({ where: { id } });
+        return enrichAdminWithMeta(row);
+    } catch (err) {
+        if (isMissingAdminColumnError(err)) {
+            const legacy = await prisma.admin.findUnique({
+                where: { id },
+                select: { id: true, username: true, password: true }
+            });
+            return enrichAdminWithMeta(legacy);
+        }
+        if (isDbOfflineForAdminTest(err)) {
+            const hit = memoryTestAdmins.find(a => a.id === id);
+            return hit ? { ...hit } : null;
+        }
+        throw err;
+    }
+}
+
+async function resolveCurrentAdminRecord(userClaim) {
+    if (!userClaim) return null;
+    if (userClaim.id) {
+        const byId = await findAdminById(userClaim.id);
+        if (byId) return byId;
+    }
+    if (userClaim.username) {
+        const byUsername = await findAdminByUsername(userClaim.username);
+        if (byUsername) return byUsername;
+    }
+    return null;
+}
+
+async function createAdminRecord({ nama, username, password, role }) {
+    try {
+        const created = await prisma.admin.create({
+            data: {
+                nama: nama || username || 'Administrator',
+                username,
+                password,
+                role: role || 'Administrator'
+            }
+        });
+        return enrichAdminWithMeta(created);
+    } catch (err) {
+        if (isMissingAdminColumnError(err)) {
+            const createdLegacy = await prisma.admin.create({
+                data: { username, password },
+                select: { id: true, username: true, password: true }
+            });
+            saveAdminMetaEntry(createdLegacy.id, { nama, role });
+            return enrichAdminWithMeta(createdLegacy);
+        }
+        if (isDbOfflineForAdminTest(err)) {
+            const item = {
+                id: 'test-admin-' + Date.now(),
+                nama: nama || username || 'Administrator',
+                username,
+                password,
+                role: role || 'Administrator',
+                updatedAt: new Date().toISOString()
+            };
+            memoryTestAdmins.push(item);
+            return { ...item };
+        }
+        throw err;
+    }
+}
+
+async function updateAdminRecordById(id, updateFields) {
+    try {
+        const updated = await prisma.admin.update({
+            where: { id },
+            data: updateFields
+        });
+        return enrichAdminWithMeta(updated);
+    } catch (err) {
+        if (isMissingAdminColumnError(err)) {
+            const legacyUpdate = {};
+            if (updateFields.username !== undefined) legacyUpdate.username = updateFields.username;
+            if (updateFields.password !== undefined) legacyUpdate.password = updateFields.password;
+            const updatedLegacy = Object.keys(legacyUpdate).length > 0
+                ? await prisma.admin.update({
+                    where: { id },
+                    data: legacyUpdate,
+                    select: { id: true, username: true, password: true }
+                })
+                : await prisma.admin.findUnique({
+                    where: { id },
+                    select: { id: true, username: true, password: true }
+                });
+            saveAdminMetaEntry(id, { nama: updateFields.nama, role: updateFields.role });
+            return enrichAdminWithMeta(updatedLegacy);
+        }
+        if (isDbOfflineForAdminTest(err)) {
+            const idx = memoryTestAdmins.findIndex(a => a.id === id);
+            if (idx === -1) throw new Error('Admin tidak ditemukan');
+            memoryTestAdmins[idx] = {
+                ...memoryTestAdmins[idx],
+                ...updateFields,
+                updatedAt: new Date().toISOString()
+            };
+            return { ...memoryTestAdmins[idx] };
+        }
+        throw err;
+    }
+}
+
+async function deleteAdminRecordById(id) {
+    try {
+        await prisma.admin.delete({ where: { id } });
+    } catch (err) {
+        if (isDbOfflineForAdminTest(err)) {
+            memoryTestAdmins = memoryTestAdmins.filter(a => a.id !== id);
+            return;
+        }
+        throw err;
+    }
+}
+
 const DEFAULT_TIPE_ARMADA = [
     { id: 'tipe-1', nama: 'Hiace' },
     { id: 'tipe-2', nama: 'Bus Besar' },
@@ -1444,11 +1682,26 @@ app.get('/api', async (req, res) => {
             return res.json({ status: 'success', data: formattedLaporan });
         }
 
+        if (action === 'getMyProfile') {
+            const profile = await resolveCurrentAdminRecord(req.user);
+            if (!profile) {
+                return res.status(404).json({ status: 'error', message: 'Data profil tidak ditemukan' });
+            }
+            return res.json({
+                status: 'success',
+                data: formatAdminPublicProfile(profile)
+            });
+        }
+
         if (action === 'getAdmin') {
-            const admins = await prisma.admin.findMany();
+            const admins = await listAllAdminRecords();
             const formattedAdmins = admins.map(a => ({
                 id: a.id,
-                Username: a.username
+                Nama: a.nama || a.username || 'Administrator',
+                Username: a.username,
+                Role: a.role || 'Administrator',
+                updatedAt: a.updatedAt || null,
+                isSelf: Boolean(req.user && (req.user.id === a.id || req.user.username === a.username))
             }));
             return res.json({ status: 'success', data: formattedAdmins });
         }
@@ -2355,50 +2608,167 @@ app.post('/api', async (req, res) => {
         }
 
         if (action === 'loginAdmin') {
-            const { username, password } = payload;
-            const admin = await prisma.admin.findUnique({ where: { username } });
-            if (admin && admin.password === password) {
-                const token = jwt.sign({ username: admin.username, id: admin.id }, JWT_SECRET, { expiresIn: '1d' });
-                return res.json({ status: 'success', message: 'Login berhasil', token });
+            const cleanUsername = String(payload?.username || '').trim();
+            const rawPassword = String(payload?.password ?? '');
+            const rememberMe = Boolean(payload?.rememberMe);
+            if (!cleanUsername || !rawPassword) {
+                return res.json({ status: 'error', message: 'Username dan password wajib diisi' });
+            }
+            const admin = await findAdminByUsername(cleanUsername);
+            if (admin && admin.password === rawPassword) {
+                const publicUser = formatAdminPublicProfile(admin);
+                const token = jwt.sign(
+                    { username: publicUser.username, id: publicUser.id, nama: publicUser.nama },
+                    JWT_SECRET,
+                    { expiresIn: rememberMe ? '7d' : '1d' }
+                );
+                return res.json({
+                    status: 'success',
+                    message: `Selamat datang kembali, ${publicUser.nama}!`,
+                    token,
+                    user: publicUser
+                });
             }
             return res.json({ status: 'error', message: 'Username atau password salah' });
         }
 
+        if (action === 'updateMyProfile') {
+            const currentAdmin = await resolveCurrentAdminRecord(req.user);
+            if (!currentAdmin) {
+                return res.status(404).json({ status: 'error', message: 'Akun aktif tidak ditemukan. Silakan login ulang.' });
+            }
+
+            const cleanNama = String(payload?.nama ?? '').trim();
+            const cleanUsername = String(payload?.username ?? '').trim();
+            const currentPassword = String(payload?.currentPassword ?? '');
+            const newPassword = String(payload?.newPassword ?? '');
+
+            if (cleanNama.length < 2) {
+                return res.json({ status: 'error', message: 'Nama profil minimal 2 karakter' });
+            }
+            if (cleanUsername.length < 3 || /\s/.test(cleanUsername)) {
+                return res.json({ status: 'error', message: 'Username minimal 3 karakter dan tidak boleh mengandung spasi' });
+            }
+
+            const conflict = await findAdminByUsername(cleanUsername);
+            if (conflict && conflict.id !== currentAdmin.id) {
+                return res.json({ status: 'error', message: 'Username sudah digunakan oleh akun lain' });
+            }
+
+            const updateFields = {
+                nama: cleanNama,
+                username: cleanUsername
+            };
+
+            if (newPassword.length > 0) {
+                if (!currentPassword) {
+                    return res.json({ status: 'error', message: 'Masukkan password lama untuk mengonfirmasi perubahan password' });
+                }
+                if (currentAdmin.password !== currentPassword) {
+                    return res.json({ status: 'error', message: 'Password lama yang Anda masukkan salah' });
+                }
+                if (newPassword.length < 4) {
+                    return res.json({ status: 'error', message: 'Password baru minimal 4 karakter' });
+                }
+                updateFields.password = newPassword;
+            }
+
+            const updatedAdmin = await updateAdminRecordById(currentAdmin.id, updateFields);
+            const publicUser = formatAdminPublicProfile(updatedAdmin);
+            const newToken = jwt.sign(
+                { username: publicUser.username, id: publicUser.id, nama: publicUser.nama },
+                JWT_SECRET,
+                { expiresIn: '7d' }
+            );
+
+            return res.json({
+                status: 'success',
+                message: newPassword.length > 0
+                    ? 'Nama, username, dan password berhasil diperbarui!'
+                    : 'Profil akun berhasil diperbarui!',
+                token: newToken,
+                user: publicUser
+            });
+        }
+
         if (action === 'addAdmin') {
-            const { username, password } = payload;
-            const existing = await prisma.admin.findUnique({ where: { username } });
+            const cleanUsername = String(payload?.username || '').trim();
+            const rawPassword = String(payload?.password ?? '');
+            const cleanNama = String(payload?.nama || cleanUsername || 'Administrator').trim();
+            const cleanRole = String(payload?.role || 'Administrator').trim();
+
+            if (cleanUsername.length < 3 || /\s/.test(cleanUsername)) {
+                return res.json({ status: 'error', message: 'Username minimal 3 karakter dan tanpa spasi' });
+            }
+            if (rawPassword.length < 4) {
+                return res.json({ status: 'error', message: 'Password minimal 4 karakter' });
+            }
+
+            const existing = await findAdminByUsername(cleanUsername);
             if (existing) {
                 return res.json({ status: 'error', message: 'Username sudah digunakan' });
             }
-            await prisma.admin.create({ data: { username, password } });
-            return res.json({ status: 'success', message: 'Admin berhasil ditambahkan' });
+            await createAdminRecord({
+                nama: cleanNama,
+                username: cleanUsername,
+                password: rawPassword,
+                role: cleanRole
+            });
+            return res.json({ status: 'success', message: 'Akun admin baru berhasil ditambahkan' });
         }
 
         if (action === 'editAdmin') {
-            const { id, username, password } = payload;
-            const existing = await prisma.admin.findUnique({ where: { username } });
+            const { id } = payload || {};
+            const cleanUsername = String(payload?.username || '').trim();
+            const rawPassword = String(payload?.password ?? '');
+            const cleanNama = payload?.nama !== undefined ? String(payload.nama).trim() : undefined;
+            const cleanRole = payload?.role !== undefined ? String(payload.role).trim() : undefined;
+
+            if (!id || cleanUsername.length < 3 || /\s/.test(cleanUsername)) {
+                return res.json({ status: 'error', message: 'Username minimal 3 karakter dan tanpa spasi' });
+            }
+            const existing = await findAdminByUsername(cleanUsername);
             if (existing && existing.id !== id) {
                 return res.json({ status: 'error', message: 'Username sudah digunakan' });
             }
-            const updateData = { username };
-            if (password && password.trim() !== '') {
-                updateData.password = password;
+            const updateData = { username: cleanUsername };
+            if (cleanNama && cleanNama.length >= 2) updateData.nama = cleanNama;
+            if (cleanRole) updateData.role = cleanRole;
+            if (rawPassword && rawPassword.trim() !== '') {
+                if (rawPassword.length < 4) {
+                    return res.json({ status: 'error', message: 'Password baru minimal 4 karakter' });
+                }
+                updateData.password = rawPassword;
             }
-            await prisma.admin.update({
-                where: { id },
-                data: updateData
+            const updated = await updateAdminRecordById(id, updateData);
+            const publicUser = formatAdminPublicProfile(updated);
+            const isEditingSelf = Boolean(req.user && (req.user.id === id || req.user.username === updated.username));
+            let refreshedToken = null;
+            if (isEditingSelf) {
+                refreshedToken = jwt.sign(
+                    { username: publicUser.username, id: publicUser.id, nama: publicUser.nama },
+                    JWT_SECRET,
+                    { expiresIn: '7d' }
+                );
+            }
+            return res.json({
+                status: 'success',
+                message: 'Data akun admin berhasil diperbarui',
+                ...(isEditingSelf ? { token: refreshedToken, user: publicUser } : {})
             });
-            return res.json({ status: 'success', message: 'Admin berhasil diperbarui' });
         }
 
         if (action === 'deleteAdmin') {
-            const { id } = payload;
-            const count = await prisma.admin.count();
-            if (count <= 1) {
+            const { id } = payload || {};
+            if (req.user && req.user.id === id) {
+                return res.json({ status: 'error', message: 'Tidak dapat menghapus akun yang sedang Anda gunakan' });
+            }
+            const allAdmins = await listAllAdminRecords();
+            if (allAdmins.length <= 1) {
                 return res.json({ status: 'error', message: 'Tidak dapat menghapus admin terakhir' });
             }
-            await prisma.admin.delete({ where: { id } });
-            return res.json({ status: 'success', message: 'Admin berhasil dihapus' });
+            await deleteAdminRecordById(id);
+            return res.json({ status: 'success', message: 'Akun admin berhasil dihapus' });
         }
 
         

@@ -2028,6 +2028,88 @@ body.dark-mode .komisi-simulasi-box {
     border-color: #422026 !important;
 }
 
+/* ============================================ */
+/* PROFILE & ACCOUNT SECURITY CENTER            */
+/* ============================================ */
+.sidebar-profile-card {
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(197, 164, 109, 0.28);
+    cursor: pointer;
+}
+.sidebar-profile-card:hover {
+    background: rgba(142, 38, 53, 0.55);
+    border-color: rgba(197, 164, 109, 0.6);
+}
+
+.profile-hero-banner {
+    background: linear-gradient(135deg, #2D090E 0%, #581820 52%, #8E2635 100%) !important;
+}
+.profile-hero-pattern {
+    background-image:
+        radial-gradient(circle at 85% 20%, rgba(197, 164, 109, 0.25) 0%, transparent 45%),
+        linear-gradient(rgba(197, 164, 109, 0.08) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(197, 164, 109, 0.08) 1px, transparent 1px);
+    background-size: 100% 100%, 28px 28px, 28px 28px;
+}
+
+.profile-field:focus {
+    background: #FFFFFF !important;
+    border-color: #8E2635 !important;
+    box-shadow: 0 0 0 3px rgba(142, 38, 53, 0.12) !important;
+}
+
+.profile-eye-btn {
+    transition: background-color 0.15s ease, color 0.15s ease !important;
+}
+.profile-eye-btn:hover {
+    background-color: rgba(142, 38, 53, 0.08);
+}
+
+.profile-primary-btn {
+    background: linear-gradient(135deg, #8E2635 0%, #581820 100%);
+    border: 1px solid rgba(197, 164, 109, 0.5);
+    box-shadow: 0 10px 22px -6px rgba(88, 24, 32, 0.45);
+}
+.profile-primary-btn:hover:not(:disabled) {
+    filter: brightness(1.08);
+    transform: translateY(-1px);
+}
+
+.admin-account-card {
+    background: #FBF7F2;
+    border: 1px solid #E5D7C6;
+    transition: border-color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease !important;
+}
+.admin-account-card:hover {
+    border-color: #C5A46D;
+    box-shadow: 0 6px 18px -6px rgba(88, 24, 32, 0.12);
+}
+.admin-account-card.is-self {
+    background: linear-gradient(135deg, #FFFDF9 0%, #F6ECDD 100%);
+    border-color: #C5A46D;
+}
+
+body.dark-mode .topbar-profile-pill {
+    background: #231215 !important;
+    border-color: #422026 !important;
+}
+body.dark-mode .profile-password-section {
+    background: #1B0D10 !important;
+    border-color: #422026 !important;
+}
+body.dark-mode .admin-account-card {
+    background: #1B0D10 !important;
+    border-color: #422026 !important;
+}
+body.dark-mode .admin-account-card.is-self {
+    background: linear-gradient(135deg, #291519 0%, #1F0F12 100%) !important;
+    border-color: #8E6F3E !important;
+}
+body.dark-mode .profile-eye-btn:hover {
+    background-color: rgba(197, 164, 109, 0.15) !important;
+    color: #FBF7F0 !important;
+}
+
 /* Mobile Device Optimization */
 @media (max-width: 640px) {
     .chart-card {

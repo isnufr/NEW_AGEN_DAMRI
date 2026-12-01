@@ -1,11 +1,11 @@
-const CACHE_NAME = 'damri-cache-v70';
+const CACHE_NAME = 'damri-cache-v71';
 const urlsToCache = [
   '/',
   '/index.html',
   '/admin.html',
-  '/tailwind.out.css?v=1.1',
+  '/tailwind.out.css?v=1.2',
   '/app.js?v=11',
-  '/admin.css?v=3.12',
+  '/admin.css?v=3.13',
   '/logo.png?v=3',
   '/logobiru.webp?v=3',
   '/logoadm-192.png?v=3',

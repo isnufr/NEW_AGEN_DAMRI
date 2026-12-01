@@ -3,117 +3,398 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Login Admin - Agen Damri Kawunganten</title>
-    <meta name="theme-color" content="#581820">
+    <title>Portal Login Admin — Agen Damri Kawunganten</title>
+    <meta name="theme-color" content="#380D13">
     <link rel="manifest" href="/manifest-admin.json?v=3">
     <link rel="icon" href="/favicon.ico?v=3" sizes="any">
     <link rel="icon" type="image/png" sizes="192x192" href="/logoadm-192.png?v=3">
     <link rel="apple-touch-icon" href="/logoadm-192.png?v=3">
-    <link rel="stylesheet" href="/tailwind.out.css?v=1.1">
+    <link rel="stylesheet" href="/tailwind.out.css?v=1.2">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     <script src="app.js?v=11" defer></script>
     <style>
-        body { font-family: 'Inter', sans-serif; background-color: #581820; }
-        .bg-pattern { background-image: radial-gradient(rgba(197, 164, 109, 0.25) 1px, transparent 1px); background-size: 20px 20px; opacity: 0.2; }
+        body {
+            font-family: 'Inter', sans-serif;
+            background: radial-gradient(circle at 15% 15%, #6E1D29 0%, #380D13 52%, #1E0609 100%);
+            min-height: 100dvh;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .luxury-grid-overlay {
+            background-image:
+                linear-gradient(rgba(197, 164, 109, 0.07) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(197, 164, 109, 0.07) 1px, transparent 1px);
+            background-size: 32px 32px;
+        }
+        .gold-orb-top {
+            background: radial-gradient(circle, rgba(197, 164, 109, 0.24) 0%, rgba(197, 164, 109, 0) 70%);
+        }
+        .gold-orb-bottom {
+            background: radial-gradient(circle, rgba(142, 38, 53, 0.42) 0%, rgba(56, 13, 19, 0) 70%);
+        }
+        .login-shell {
+            box-shadow:
+                0 30px 70px -15px rgba(0, 0, 0, 0.65),
+                0 0 0 1px rgba(197, 164, 109, 0.32);
+        }
+        .login-field {
+            background: #FBF7F2;
+            border: 1.5px solid #E5D7C6;
+            color: #1F1214;
+            transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+        }
+        .login-field::placeholder {
+            color: #9A887B;
+            font-weight: 500;
+        }
+        .login-field:focus {
+            background: #FFFFFF;
+            border-color: #8E2635;
+            box-shadow: 0 0 0 4px rgba(142, 38, 53, 0.12);
+        }
+        .login-btn-primary {
+            background: linear-gradient(135deg, #8E2635 0%, #6E1D29 50%, #4A1119 100%);
+            border: 1px solid rgba(197, 164, 109, 0.45);
+            box-shadow: 0 14px 28px -8px rgba(88, 24, 32, 0.55);
+            transition: transform 0.16s ease, box-shadow 0.2s ease, filter 0.2s ease;
+        }
+        .login-btn-primary:hover:not(:disabled) {
+            filter: brightness(1.07);
+            box-shadow: 0 18px 34px -8px rgba(88, 24, 32, 0.68);
+            transform: translateY(-1px);
+        }
+        .login-btn-primary:active:not(:disabled) {
+            transform: scale(0.985);
+        }
+        .eye-btn {
+            transition: color 0.15s ease, background-color 0.15s ease;
+        }
+        .eye-btn:hover {
+            background-color: rgba(142, 38, 53, 0.08);
+            color: #581820;
+        }
+        @keyframes shakeError {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-6px); }
+            40%, 80% { transform: translateX(6px); }
+        }
+        .shake-error {
+            animation: shakeError 0.36s ease;
+        }
+        @keyframes cardEntrance {
+            from { opacity: 0; transform: translateY(14px) scale(0.99); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .animate-card-in {
+            animation: cardEntrance 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
     </style>
 </head>
-<body class="bg-gradient-to-br from-[#380D13] via-[#581820] to-[#8E2635] relative min-h-screen flex items-center justify-center overflow-hidden">
-    <!-- Pattern Background -->
-    <div class="absolute inset-0 bg-pattern pointer-events-none z-0"></div>
+<body class="relative min-h-[100dvh] flex items-center justify-center p-4 sm:p-6 lg:p-8 overflow-x-hidden">
+    <!-- Ambient Decorative Layers -->
+    <div class="fixed inset-0 luxury-grid-overlay pointer-events-none z-0"></div>
+    <div class="fixed -top-28 -left-28 w-96 h-96 rounded-full gold-orb-top pointer-events-none z-0"></div>
+    <div class="fixed -bottom-32 -right-24 w-[28rem] h-[28rem] rounded-full gold-orb-bottom pointer-events-none z-0"></div>
 
-    <!-- Login Card -->
-    <div class="relative z-10 bg-[#581820]/85 backdrop-blur-xl p-8 sm:p-10 rounded-[2.5rem] shadow-2xl shadow-black/50 border border-[#C5A46D]/35 max-w-md w-full mx-4">
-        <div class="text-center mb-8">
-            <div class="w-20 h-20 rounded-[1.5rem] mx-auto mb-4 flex items-center justify-center shadow-[0_0_30px_rgba(197,164,109,0.35)] ring-4 ring-[#C5A46D]/30 ring-offset-4 ring-offset-[#581820]">
-                <img src="logo.png?v=3" alt="Logo" class="w-full h-full object-contain rounded-[1.5rem] bg-white p-2">
+    <!-- Main Login Container -->
+    <div id="loginCardShell" class="login-shell animate-card-in relative z-10 w-full max-w-md lg:max-w-4xl rounded-[1.75rem] sm:rounded-[2.25rem] overflow-hidden bg-[#FFFDF9] grid grid-cols-1 lg:grid-cols-12">
+
+        <!-- Left Brand Showcase (Desktop) -->
+        <div class="hidden lg:flex lg:col-span-5 relative flex-col justify-between p-9 bg-gradient-to-br from-[#2B080D] via-[#581820] to-[#7A202D] text-white overflow-hidden border-r border-[#C5A46D]/25">
+            <div class="absolute inset-0 luxury-grid-overlay opacity-60 pointer-events-none"></div>
+            <div class="absolute -bottom-20 -left-20 w-64 h-64 rounded-full bg-[#C5A46D]/15 blur-2xl pointer-events-none"></div>
+
+            <div class="relative z-10">
+                <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/10 border border-[#C5A46D]/40 backdrop-blur-xs mb-6">
+                    <span class="w-2 h-2 rounded-full bg-[#D8BC86] animate-pulse"></span>
+                    <span class="text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#F3E9DC]">Portal Resmi Internal</span>
+                </div>
+
+                <div class="flex items-center gap-3.5 mb-6">
+                    <div class="w-14 h-14 rounded-2xl bg-white p-2 shadow-lg ring-2 ring-[#C5A46D]/60 shrink-0">
+                        <img src="logo.png?v=3" alt="Logo Agen Damri" class="w-full h-full object-contain">
+                    </div>
+                    <div>
+                        <h2 class="text-base font-black tracking-tight uppercase text-white leading-tight">Agen Damri</h2>
+                        <p class="text-[10px] font-extrabold uppercase tracking-[0.22em] text-[#D8BC86] mt-0.5">Kawunganten • Cilacap</p>
+                    </div>
+                </div>
+
+                <h1 class="text-2xl font-black leading-snug tracking-tight text-[#FFFDF9]">
+                    Kendali Operasional &amp; Layanan Tiket Terpadu
+                </h1>
+                <p class="text-xs text-[#F3E9DC]/80 leading-relaxed mt-3 font-medium">
+                    Kelola manifest penumpang, denah kursi, e-ticket thermal, laporan komisi PO, serta konfigurasi agen dalam satu dashboard modern.
+                </p>
             </div>
-            <h1 class="text-3xl font-black text-white tracking-tighter uppercase italic">Admin Panel</h1>
-            <p class="text-xs font-bold text-[#C5A46D] uppercase tracking-widest mt-2">Agen Damri Kawunganten</p>
+
+            <div class="relative z-10 space-y-2.5 my-6">
+                <div class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-black/20 border border-white/10">
+                    <span class="w-7 h-7 rounded-lg bg-[#C5A46D]/20 text-[#D8BC86] flex items-center justify-center text-xs shrink-0">
+                        <i class="fas fa-clipboard-check"></i>
+                    </span>
+                    <span class="text-[11px] font-semibold text-[#F3E9DC]/95">Manifest &amp; Check-In Ruang Tunggu Real-Time</span>
+                </div>
+                <div class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-black/20 border border-white/10">
+                    <span class="w-7 h-7 rounded-lg bg-[#C5A46D]/20 text-[#D8BC86] flex items-center justify-center text-xs shrink-0">
+                        <i class="fas fa-coins"></i>
+                    </span>
+                    <span class="text-[11px] font-semibold text-[#F3E9DC]/95">Rekap Setoran &amp; Komisi PO Otomatis</span>
+                </div>
+                <div class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-black/20 border border-white/10">
+                    <span class="w-7 h-7 rounded-lg bg-[#C5A46D]/20 text-[#D8BC86] flex items-center justify-center text-xs shrink-0">
+                        <i class="fas fa-shield-alt"></i>
+                    </span>
+                    <span class="text-[11px] font-semibold text-[#F3E9DC]/95">Akses Terenkripsi &amp; Manajemen Profil Akun</span>
+                </div>
+            </div>
+
+            <div class="relative z-10 pt-4 border-t border-white/10 flex items-center justify-between text-[10px] text-[#F3E9DC]/65 font-semibold">
+                <span>&copy; 2026 Agen Damri Kawunganten</span>
+                <span class="text-[#D8BC86] font-bold">v2.8 Enterprise</span>
+            </div>
         </div>
 
-        <form id="loginForm" onsubmit="handleLogin(event)" class="space-y-5">
-            <div>
-                <label class="block text-[10px] font-black text-[#F3E9DC]/80 uppercase tracking-widest mb-2">Username</label>
-                <div class="relative">
-                    <i class="fas fa-user absolute left-4 top-1/2 -translate-y-1/2 text-[#C5A46D]"></i>
-                    <input type="text" id="username" required
-                        class="w-full bg-[#380D13]/65 border border-[#C5A46D]/35 text-white text-sm rounded-2xl focus:ring-2 focus:ring-[#C5A46D] focus:border-[#C5A46D] block pl-11 p-4 font-bold outline-none transition-all placeholder:text-[#F3E9DC]/45"
-                        placeholder="Masukkan username">
+        <!-- Right Form Section (Full Width on Mobile, 7 Cols on Desktop) -->
+        <div class="lg:col-span-7 flex flex-col justify-between">
+            <!-- Mobile Luxury Top Header Banner -->
+            <div class="lg:hidden relative px-6 pt-6 pb-5 bg-gradient-to-br from-[#380D13] via-[#581820] to-[#7A202D] text-white border-b border-[#C5A46D]/30 overflow-hidden">
+                <div class="absolute inset-0 luxury-grid-overlay opacity-50 pointer-events-none"></div>
+                <div class="relative z-10 flex items-center gap-3.5">
+                    <div class="w-13 h-13 w-[52px] h-[52px] rounded-2xl bg-white p-1.5 shadow-lg ring-2 ring-[#C5A46D]/60 shrink-0">
+                        <img src="logo.png?v=3" alt="Logo Agen Damri" class="w-full h-full object-contain">
+                    </div>
+                    <div class="min-w-0">
+                        <span class="inline-block text-[9px] font-extrabold uppercase tracking-[0.2em] text-[#D8BC86] bg-white/10 px-2 py-0.5 rounded-full border border-[#C5A46D]/30 mb-1">Portal Admin</span>
+                        <h1 class="text-lg font-black tracking-tight text-white leading-tight truncate">Agen Damri Kawunganten</h1>
+                    </div>
                 </div>
             </div>
-            <div>
-                <label class="block text-[10px] font-black text-[#F3E9DC]/80 uppercase tracking-widest mb-2">Password</label>
-                <div class="relative">
-                    <i class="fas fa-lock absolute left-4 top-1/2 -translate-y-1/2 text-[#C5A46D]"></i>
-                    <input type="password" id="password" required
-                        class="w-full bg-[#380D13]/65 border border-[#C5A46D]/35 text-white text-sm rounded-2xl focus:ring-2 focus:ring-[#C5A46D] focus:border-[#C5A46D] block pl-11 p-4 font-bold outline-none transition-all placeholder:text-[#F3E9DC]/45"
-                        placeholder="Masukkan password">
+
+            <!-- Form Body -->
+            <div class="p-6 sm:p-8 lg:p-10 flex-1 flex flex-col justify-center">
+                <div class="mb-6">
+                    <h2 class="text-xl sm:text-2xl font-black text-[#231215] tracking-tight">Selamat Datang Kembali</h2>
+                    <p class="text-xs sm:text-[13px] text-[#6E5A56] font-medium mt-1">
+                        Masukkan kredensial akun administrator Anda untuk melanjutkan.
+                    </p>
+                </div>
+
+                <form id="loginForm" onsubmit="handleLogin(event)" class="space-y-4" novalidate>
+                    <!-- Username Field -->
+                    <div>
+                        <label for="username" class="block text-[11px] font-extrabold text-[#4A2027] uppercase tracking-wider mb-1.5">
+                            Username
+                        </label>
+                        <div class="relative">
+                            <span class="absolute left-4 top-1/2 -translate-y-1/2 text-[#8E2635]/80 pointer-events-none text-sm">
+                                <i class="fas fa-user"></i>
+                            </span>
+                            <input
+                                type="text"
+                                id="username"
+                                name="username"
+                                required
+                                autocomplete="username"
+                                autocapitalize="none"
+                                spellcheck="false"
+                                class="login-field w-full rounded-2xl pl-11 pr-4 py-3.5 text-base sm:text-sm font-semibold outline-none"
+                                placeholder="Masukkan username Anda">
+                        </div>
+                    </div>
+
+                    <!-- Password Field with Eye Toggle -->
+                    <div>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label for="password" class="block text-[11px] font-extrabold text-[#4A2027] uppercase tracking-wider">
+                                Password
+                            </label>
+                            <span id="capsLockHint" class="hidden text-[10px] font-bold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-md">
+                                <i class="fas fa-exclamation-triangle mr-1"></i>Caps Lock Aktif
+                            </span>
+                        </div>
+                        <div class="relative">
+                            <span class="absolute left-4 top-1/2 -translate-y-1/2 text-[#8E2635]/80 pointer-events-none text-sm">
+                                <i class="fas fa-lock"></i>
+                            </span>
+                            <input
+                                type="password"
+                                id="password"
+                                name="password"
+                                required
+                                autocomplete="current-password"
+                                class="login-field w-full rounded-2xl pl-11 pr-12 py-3.5 text-base sm:text-sm font-semibold outline-none"
+                                placeholder="Masukkan password">
+                            <button
+                                type="button"
+                                id="toggleLoginPassword"
+                                onclick="toggleLoginPasswordVisibility()"
+                                aria-label="Tampilkan atau sembunyikan password"
+                                title="Tampilkan / Sembunyikan Password"
+                                class="eye-btn absolute right-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-xl flex items-center justify-center text-[#7D6661] focus:outline-none">
+                                <i id="toggleLoginPasswordIcon" class="fas fa-eye text-sm"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Remember Me Row -->
+                    <div class="flex items-center justify-between pt-0.5">
+                        <label for="rememberMe" class="inline-flex items-center gap-2.5 cursor-pointer select-none">
+                            <input
+                                type="checkbox"
+                                id="rememberMe"
+                                checked
+                                class="w-4 h-4 rounded border-[#C5A46D] text-[#8E2635] focus:ring-[#8E2635] accent-[#8E2635] cursor-pointer">
+                            <span class="text-xs font-semibold text-[#5C4440]">Ingat sesi perangkat ini</span>
+                        </label>
+                        <span class="text-[11px] font-bold text-[#8E2635]/80 flex items-center gap-1">
+                            <i class="fas fa-lock text-[10px] text-[#C5A46D]"></i> SSL Aman
+                        </span>
+                    </div>
+
+                    <!-- Alert Feedback -->
+                    <div id="loginAlert" role="alert" class="hidden rounded-2xl px-4 py-3 text-xs font-bold flex items-center gap-2.5 border transition-all"></div>
+
+                    <!-- Submit Button -->
+                    <button
+                        type="submit"
+                        id="loginBtn"
+                        class="login-btn-primary w-full text-white rounded-2xl py-3.5 sm:py-4 px-5 text-xs sm:text-sm font-extrabold uppercase tracking-wider flex justify-center items-center gap-2.5 mt-2 cursor-pointer disabled:opacity-70 disabled:cursor-not-allowed">
+                        <span>Masuk ke Dashboard</span>
+                        <i class="fas fa-arrow-right text-[#D8BC86]"></i>
+                    </button>
+                </form>
+
+                <!-- Footer Back to Home -->
+                <div class="mt-7 pt-5 border-t border-[#E5D7C6]/80 flex items-center justify-between">
+                    <a href="index.html" class="inline-flex items-center gap-2 text-xs font-bold text-[#5C4440] hover:text-[#8E2635] transition-colors group">
+                        <span class="w-7 h-7 rounded-lg bg-[#F3E9DC] group-hover:bg-[#8E2635] group-hover:text-white flex items-center justify-center transition-colors text-[11px]">
+                            <i class="fas fa-arrow-left"></i>
+                        </span>
+                        <span>Kembali ke Beranda Pelanggan</span>
+                    </a>
                 </div>
             </div>
-            
-            <button type="submit" id="loginBtn"
-                class="w-full bg-gradient-to-r from-[#D8BC86] via-[#C5A46D] to-[#A8844A] hover:from-[#C5A46D] hover:to-[#8C6B37] text-[#171717] rounded-2xl py-4 px-5 text-sm font-black uppercase tracking-widest shadow-[0_10px_24px_-8px_rgba(197,164,109,0.55)] transition-all active:scale-95 flex justify-center items-center gap-2 mt-4">
-                <i class="fas fa-sign-in-alt"></i> MASUK
-            </button>
-        </form>
-
-        <!-- Custom Alert -->
-        <div id="loginAlert" class="hidden mt-4 p-4 rounded-xl text-center text-xs font-bold uppercase tracking-widest transition-all"></div>
-
-        <div class="mt-8 text-center border-t border-[#C5A46D]/25 pt-6">
-            <a href="index.html" class="text-[10px] font-black text-[#F3E9DC]/75 hover:text-[#C5A46D] uppercase tracking-widest transition-colors">
-                <i class="fas fa-arrow-left mr-1"></i> Kembali ke Beranda
-            </a>
         </div>
     </div>
 
     <script>
-        // Cek login
-        if (localStorage.getItem('isAdminLoggedIn') === 'true') {
-            window.location.href = 'admin.html';
+        // Redirect langsung ke dashboard hanya jika status & token keduanya valid
+        if (localStorage.getItem('isAdminLoggedIn') === 'true' && localStorage.getItem('adminToken')) {
+            window.location.replace('admin.html');
+        } else {
+            localStorage.removeItem('isAdminLoggedIn');
+        }
+
+        // Prefill username tersimpan jika ada
+        document.addEventListener('DOMContentLoaded', () => {
+            const savedUsername = localStorage.getItem('savedAdminUsername');
+            const usernameEl = document.getElementById('username');
+            const passwordEl = document.getElementById('password');
+            if (savedUsername && usernameEl) {
+                usernameEl.value = savedUsername;
+            }
+
+            if (passwordEl) {
+                const checkCaps = (ev) => {
+                    const hint = document.getElementById('capsLockHint');
+                    if (!hint || typeof ev.getModifierState !== 'function') return;
+                    hint.classList.toggle('hidden', !ev.getModifierState('Caps Lock'));
+                };
+                passwordEl.addEventListener('keyup', checkCaps);
+                passwordEl.addEventListener('keydown', checkCaps);
+                passwordEl.addEventListener('blur', () => {
+                    const hint = document.getElementById('capsLockHint');
+                    if (hint) hint.classList.add('hidden');
+                });
+            }
+        });
+
+        function toggleLoginPasswordVisibility() {
+            const input = document.getElementById('password');
+            const icon = document.getElementById('toggleLoginPasswordIcon');
+            if (!input || !icon) return;
+            const isHidden = input.type === 'password';
+            input.type = isHidden ? 'text' : 'password';
+            icon.className = isHidden ? 'fas fa-eye-slash text-sm text-[#8E2635]' : 'fas fa-eye text-sm';
+            input.focus({ preventScroll: true });
+        }
+
+        function showLoginFeedback(type, message) {
+            const alertBox = document.getElementById('loginAlert');
+            const shell = document.getElementById('loginCardShell');
+            if (!alertBox) return;
+            if (type === 'success') {
+                alertBox.className = 'rounded-2xl px-4 py-3 text-xs font-bold flex items-center gap-2.5 border bg-emerald-50 border-emerald-200 text-emerald-800';
+                alertBox.innerHTML = `<i class="fas fa-check-circle text-emerald-600 text-sm shrink-0"></i><span>${message}</span>`;
+            } else {
+                alertBox.className = 'rounded-2xl px-4 py-3 text-xs font-bold flex items-center gap-2.5 border bg-rose-50 border-rose-200 text-rose-700';
+                alertBox.innerHTML = `<i class="fas fa-exclamation-circle text-rose-600 text-sm shrink-0"></i><span>${message}</span>`;
+                if (shell) {
+                    shell.classList.remove('shake-error');
+                    void shell.offsetWidth;
+                    shell.classList.add('shake-error');
+                }
+            }
         }
 
         async function handleLogin(e) {
             e.preventDefault();
-            const u = document.getElementById('username').value;
-            const p = document.getElementById('password').value;
+            const usernameInput = document.getElementById('username');
+            const passwordInput = document.getElementById('password');
+            const rememberEl = document.getElementById('rememberMe');
             const btn = document.getElementById('loginBtn');
             const alertBox = document.getElementById('loginAlert');
 
-            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> MEMERIKSA...';
+            const u = (usernameInput?.value || '').trim();
+            const p = passwordInput?.value || '';
+            const rememberMe = Boolean(rememberEl?.checked);
+
+            if (!u || !p) {
+                showLoginFeedback('error', 'Mohon isi username dan password terlebih dahulu.');
+                return;
+            }
+
+            btn.innerHTML = '<i class="fas fa-circle-notch fa-spin text-[#D8BC86]"></i><span>Memverifikasi Akses...</span>';
             btn.disabled = true;
-            alertBox.classList.add('hidden');
+            if (alertBox) alertBox.classList.add('hidden');
 
             try {
-                const res = await fetch(SCRIPT_URL, {
+                const apiEndpoint = (typeof SCRIPT_URL !== 'undefined' && SCRIPT_URL) ? SCRIPT_URL : '/api';
+                const res = await fetch(apiEndpoint, {
                     method: 'POST',
-                    headers: {'Content-Type': 'application/json'},
+                    headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         action: 'loginAdmin',
-                        payload: { username: u, password: p }
+                        payload: { username: u, password: p, rememberMe }
                     })
                 });
-                
+
                 const json = await res.json();
 
-                if (json.status === 'success') {
+                if (json.status === 'success' && json.token) {
                     localStorage.setItem('isAdminLoggedIn', 'true');
-                    if (json.token) localStorage.setItem('adminToken', json.token);
-                    alertBox.innerText = "Login Berhasil! Mengalihkan...";
-                    alertBox.className = "mt-4 p-4 rounded-xl text-center text-xs font-bold uppercase tracking-widest bg-green-100 text-green-700 block animate-fade-in-up";
-                    setTimeout(() => window.location.href = 'admin.html', 1000);
+                    localStorage.setItem('adminToken', json.token);
+                    if (json.user) {
+                        localStorage.setItem('adminProfile', JSON.stringify(json.user));
+                    }
+                    if (rememberMe) {
+                        localStorage.setItem('savedAdminUsername', u);
+                    } else {
+                        localStorage.removeItem('savedAdminUsername');
+                    }
+
+                    showLoginFeedback('success', json.message || 'Login berhasil! Mengalihkan ke dashboard...');
+                    setTimeout(() => window.location.replace('admin.html'), 650);
                 } else {
-                    alertBox.innerText = json.message || "Username atau password salah!";
-                    alertBox.className = "mt-4 p-4 rounded-xl text-center text-xs font-bold uppercase tracking-widest bg-red-100 text-red-700 block animate-fade-in-up";
-                    btn.innerHTML = '<i class="fas fa-sign-in-alt"></i> MASUK';
+                    showLoginFeedback('error', json.message || 'Username atau password tidak sesuai.');
+                    btn.innerHTML = '<span>Masuk ke Dashboard</span><i class="fas fa-arrow-right text-[#D8BC86]"></i>';
                     btn.disabled = false;
                 }
             } catch (error) {
-                console.error("Login fetch error:", error);
-                alertBox.innerText = "Gagal menghubungi database! Pastikan internet stabil dan script API benar.";
-                alertBox.className = "mt-4 p-4 rounded-xl text-center text-xs font-bold uppercase tracking-widest bg-red-100 text-red-700 block animate-fade-in-up";
-                btn.innerHTML = '<i class="fas fa-sign-in-alt"></i> MASUK';
+                console.error('Login fetch error:', error);
+                showLoginFeedback('error', 'Gagal terhubung ke server. Periksa koneksi internet Anda.');
+                btn.innerHTML = '<span>Masuk ke Dashboard</span><i class="fas fa-arrow-right text-[#D8BC86]"></i>';
                 btn.disabled = false;
             }
         }
